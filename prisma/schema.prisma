@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  WAITER
+  CASHIER
+  KITCHEN
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+}
+
+enum OrderStatus {
+  CREATED
+  CONFIRMED
+  COOKING
+  READY
+  SERVED
+  PAID
+}
+
+enum OrderItemStatus {
+  PENDING
+  COOKING
+  READY
+  SERVED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  ONLINE
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model Restaurant {
+  id         String   @id @default(cuid())
+  name       String
+  email      String?
+  phone      String?
+  address    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  users      User[]
+  tables     Table[]
+  categories MenuCategory[]
+  menuItems  MenuItem[]
+  orders     Order[]
+  reservations Reservation[]
+}
+
+model User {
+  id           String     @id @default(cuid())
+  restaurantId String
+  name         String
+  email        String     @unique
+  password     String
+  role         Role       @default(WAITER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders       Order[]    // Orders created/managed by this waiter/cashier
+}
+
+model Table {
+  id           String      @id @default(cuid())
+  restaurantId String
+  tableNumber  String
+  capacity     Int         @default(4)
+  status       TableStatus @default(AVAILABLE)
+
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders       Order[]
+  reservations Reservation[]
+}
+
+model MenuCategory {
+  id           String      @id @default(cuid())
+  restaurantId String
+  name         String
+
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItems    MenuItem[]
+}
+
+model MenuItem {
+  id           String       @id @default(cuid())
+  restaurantId String
+  categoryId   String
+  name         String
+  price        Float
+  description  String?
+  isAvailable  Boolean      @default(true)
+  imageUrl     String?
+
+  restaurant   Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  category     MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  orderItems   OrderItem[]
+}
+
+model Order {
+  id           String      @id @default(cuid())
+  restaurantId String
+  tableId      String
+  waiterId     String?
+  status       OrderStatus @default(CREATED)
+  subtotal     Float       @default(0)
+  tax          Float       @default(0)
+  discount     Float       @default(0)
+  total        Float       @default(0)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table        Table       @relation(fields: [tableId], references: [id])
+  waiter       User?       @relation(fields: [waiterId], references: [id])
+  orderItems   OrderItem[]
+  payments     Payment[]
+}
+
+model OrderItem {
+  id           String          @id @default(cuid())
+  orderId      String
+  menuItemId   String
+  quantity     Int             @default(1)
+  price        Float           // Price at the time of order
+  status       OrderItemStatus @default(PENDING)
+  notes        String?
+
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem     MenuItem        @relation(fields: [menuItemId], references: [id])
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  orderId      String
+  method       PaymentMethod
+  amount       Float
+  status       String        @default("COMPLETED")
+  createdAt    DateTime      @default(now())
+
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Reservation {
+  id           String            @id @default(cuid())
+  restaurantId String
+  customerName String
+  phone        String
+  tableId      String
+  date         DateTime
+  time         String
+  guests       Int
+  status       ReservationStatus @default(PENDING)
+  createdAt    DateTime          @default(now())
+
+  restaurant   Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table        Table             @relation(fields: [tableId], references: [id])
+}
